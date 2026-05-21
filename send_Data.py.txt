@@ -1,0 +1,53 @@
+send_Data.py
+from azure.eventhub import EventHubProducerClient, EventData
+import json, time, random
+from datetime import datetime
+import csv
+import os
+
+# 🔹 Connection details
+connection_str = "Endpoint=sb://stockpricenamespace.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=L9yHgIsuRuHFPnsc+TVjwnYGetng+tlJv+AEhBNtxaU="
+eventhub_name = "stockhub"
+
+# 🔹 File path (Desktop)
+file_path = r"C:\Users\DELL\OneDrive\Desktop\stock_data.csv"
+
+# 🔹 Create file with header if not exists
+if not os.path.exists(file_path):
+    with open(file_path, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(["symbol", "price", "timestamp"])
+
+# 🔹 Create producer
+producer = EventHubProducerClient.from_connection_string(
+    conn_str=connection_str,
+    eventhub_name=eventhub_name
+)
+
+print("Sending data + saving to Desktop...")
+
+while True:
+    try:
+        data = {
+            "symbol": "AAPL",
+            "price": round(random.uniform(150, 200), 2),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+
+        # 🔹 Send to Event Hub
+        event_data_batch = producer.create_batch()
+        event_data_batch.add(EventData(json.dumps(data)))
+        producer.send_batch(event_data_batch)
+
+        # 🔹 Save to CSV
+        with open(file_path, mode='a', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow([data["symbol"], data["price"], data["timestamp"]])
+
+        print("Data Sent & Saved:", data)
+
+        time.sleep(5)
+
+    except Exception as e:
+        print("Error:", e)
+        break
